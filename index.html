@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>REX GAMES | V2.1 FIXED</title>
+    <style>
+        :root { --rex-red: #ff4757; --rex-blue: #00d2ff; --rex-dark: #0b0e14; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--rex-dark); color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; }
+        
+        /* LAUNCHER ANA KASA */
+        #launcher { width: 1000px; height: 650px; background: #171a21; margin: 30px auto; border-radius: 15px; display: flex; flex-direction: column; border: 2px solid #333; box-shadow: 0 0 100px #000; position: relative; }
+        
+        .top-bar { background: #000; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--rex-red); border-radius: 15px 15px 0 0; }
+        
+        .container { display: flex; flex: 1; overflow: hidden; }
+        
+        /* YAN MENÜ */
+        .sidebar { width: 250px; background: #12171f; padding: 20px; border-right: 1px solid #222; }
+        .menu-item { padding: 15px; cursor: pointer; border-radius: 8px; margin-bottom: 10px; transition: 0.3s; color: #888; font-weight: bold; border: 1px solid transparent; text-align: left; width: 100%; background: none; }
+        .menu-item:hover { background: #1c2634; color: white; }
+        .menu-item.active { background: #1b2838; color: var(--rex-blue); border: 1px solid var(--rex-blue); }
+
+        /* ANA EKRAN */
+        .main-content { flex: 1; padding: 40px; position: relative; background: radial-gradient(circle at top right, #1a2634, #0b0e14); }
+        .game-card { display: none; }
+        .game-card.active { display: block; }
+        
+        .play-btn { background: #bbee11; color: black; padding: 20px 60px; font-size: 24px; font-weight: 900; border: none; border-radius: 10px; cursor: pointer; margin-top: 30px; box-shadow: 0 0 20px rgba(187,238,17,0.3); }
+        .play-btn:hover { transform: scale(1.05); }
+
+        /* OYUN OVERLAY */
+        #gameOverlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 1000; }
+        .game-ui { position: absolute; top: 0; left: 0; width: 100%; padding: 20px; display: flex; justify-content: space-around; background: rgba(0,0,0,0.8); font-weight: bold; color: var(--rex-blue); font-size: 20px; z-index: 1001; }
+        canvas { display: block; margin: 0 auto; background: #000; }
+        #exitBtn { background: var(--rex-red); border: none; color: white; padding: 8px 15px; cursor: pointer; border-radius: 5px; font-weight: bold; }
+
+        .hp-bar-bg { width: 150px; height: 15px; background: #333; border: 1px solid #fff; display: inline-block; vertical-align: middle; border-radius: 10px; overflow: hidden; }
+        #hp-fill { width: 100%; height: 100%; background: #2ecc71; transition: 0.3s; }
+    </style>
+</head>
+<body>
+
+<div id="launcher">
+    <div class="top-bar">
+        <div style="font-size: 20px; font-weight: bold; color: var(--rex-red); letter-spacing: 2px;">REX GAMES</div>
+        <div id="status" style="color: #666; font-size: 12px;">SİSTEM HATASIZ AKTİF</div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <button class="menu-item active" onclick="switchTab(this, 'space')">🚀 Space Wars</button>
+            <button class="menu-item" onclick="switchTab(this, 'drift')">🏎️ Rex Drift</button>
+            <button class="menu-item" onclick="switchTab(this, 'bird')">🐦 Rex Bird</button>
+            <button class="menu-item" onclick="switchTab(this, 'ninja')">⚔️ Rex Ninja</button>
+        </div>
+
+        <div class="main-content">
+            <div id="tab-space" class="game-card active">
+                <h1 style="font-size: 50px; margin: 0;">SPACE WARS</h1>
+                <p style="color: #acb2b8; max-width: 500px;">30 Can | Sarı Lazer | Sadece Çarpınca Can Gider!</p>
+                <button class="play-btn" onclick="launchGame('space')">BAŞLAT</button>
+            </div>
+
+            <div id="tab-drift" class="game-card">
+                <h1>REX DRIFT</h1>
+                <p style="color: #acb2b8;">Engellerden kaç, hızlanan yolda hayatta kal!</p>
+                <button class="play-btn" onclick="launchGame('drift')">BAŞLAT</button>
+            </div>
+
+            <div id="tab-bird" class="game-card">
+                <h1>REX BIRD</h1>
+                <p style="color: #acb2b8;">Klasik kuş oyunu. Space ile zıpla!</p>
+                <button class="play-btn" onclick="launchGame('bird')">BAŞLAT</button>
+            </div>
+
+            <div id="tab-ninja" class="game-card">
+                <h1>REX NINJA</h1>
+                <p style="color: #acb2b8;">Düşen blokları lazerle vur, kaçırma!</p>
+                <button class="play-btn" onclick="launchGame('ninja')">BAŞLAT</button>
+            </div>
+
+            <div id="gameOverlay">
+                <div class="game-ui">
+                    <div id="ui-timer">SÜRE: 120</div>
+                    <div id="ui-hp-box">CAN: <div class="hp-bar-bg"><div id="hp-fill"></div></div> <span id="hp-text">30</span></div>
+                    <div id="ui-score">SKOR: 0</div>
+                    <button id="exitBtn" onclick="stopGame()">OYUNDAN ÇIK</button>
+                </div>
+                <canvas id="gameCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    let currentGame = "", active = false, score = 0, hp = 30, timeLeft = 120, speed = 1;
+    let player = { x: 0, y: 0, w: 50, h: 50, dy: 0 };
+    let objects = [], bullets = [], keys = {}, gameInt;
+
+    // MENÜ GEÇİŞ SİSTEMİ (DÜZELTİLDİ)
+    function switchTab(btn, tabId) {
+        document.querySelectorAll('.game-card').forEach(card => card.classList.remove('active'));
+        document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+        
+        document.getElementById('tab-' + tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    // OYUNU BAŞLATMA SİSTEMİ
+    function launchGame(type) {
+        currentGame = type; active = true; score = 0; hp = 30; timeLeft = 120; speed = 1;
+        objects = []; bullets = [];
+        document.getElementById('gameOverlay').style.display = 'block';
+        canvas.width = 750; canvas.height = 500;
+        
+        document.getElementById('ui-hp-box').style.display = (type === 'space' || type === 'ninja') ? 'block' : 'none';
+        document.getElementById('ui-timer').style.display = (type === 'space') ? 'block' : 'none';
+        updateUI();
+
+        if(type === 'space') {
+            player = { x: 350, y: 400, w: 50, h: 50 };
+            gameInt = setInterval(() => {
+                timeLeft--;
+                speed += 0.05; // Zamanla hızlanma
+                document.getElementById('ui-timer').innerText = "SÜRE: " + timeLeft;
+                if(timeLeft <= 0) finish("SÜRE BİTTİ! KAZANDIN.");
+            }, 1000);
+        } else if(type === 'drift') {
+            player = { x: 350, y: 400, w: 40, h: 60 };
+        } else if(type === 'bird') {
+            player = { x: 100, y: 200, w: 30, h: 30, dy: 0 };
+        } else if(type === 'ninja') {
+            player = { x: 350, y: 440, w: 60, h: 20 };
+        }
+
+        requestAnimationFrame(loop);
+    }
+
+    function stopGame() { active = false; clearInterval(gameInt); document.getElementById('gameOverlay').style.display = 'none'; }
+    function finish(m) { alert(m + "\nSkor: " + score); stopGame(); }
+
+    function loop() {
+        if(!active) return;
+        ctx.fillStyle = "#000"; ctx.fillRect(0,0,canvas.width, canvas.height);
+
+        if(currentGame === 'space') updateSpace();
+        if(currentGame === 'drift') updateDrift();
+        if(currentGame === 'bird') updateBird();
+        if(currentGame === 'ninja') updateNinja();
+
+        requestAnimationFrame(loop);
+    }
+
+    // SPACE WARS
+    function updateSpace() {
+        if(keys['KeyA'] && player.x > 0) player.x -= 8;
+        if(keys['KeyD'] && player.x < 700) player.x += 8;
+        ctx.fillStyle = "white"; ctx.fillRect(player.x+20, player.y, 10, 50);
+        bullets.forEach((b, i) => {
+            b.y -= 15; ctx.fillStyle = "yellow"; ctx.fillRect(b.x, b.y, 4, 15);
+            if(b.y < 0) bullets.splice(i, 1);
+        });
+        if(Math.random() < 0.02 * speed) objects.push({x: Math.random()*700, y: -50});
+        objects.forEach((o, i) => {
+            o.y += 4 * speed; ctx.fillStyle = "red"; ctx.beginPath(); ctx.arc(o.x+20, o.y+20, 20, 0, Math.PI*2); ctx.fill();
+            bullets.forEach((b, bi) => {
+                if(b.x > o.x && b.x < o.x+40 && b.y > o.y && b.y < o.y+40) { objects.splice(i,1); bullets.splice(bi,1); score += 100; }
+            });
+            if(player.x < o.x+40 && player.x+50 > o.x && player.y < o.y+40 && player.y+50 > o.y) {
+                hp -= 5; objects.splice(i, 1); updateUI(); if(hp <= 0) finish("PATLADIN!");
+            }
+            if(o.y > 500) objects.splice(i, 1);
+        });
+        document.getElementById('ui-score').innerText = "SKOR: " + score;
+    }
+
+    // DRIFT
+    function updateDrift() {
+        if(keys['KeyA'] && player.x > 200) player.x -= 7;
+        if(keys['KeyD'] && player.x < 510) player.x += 7;
+        ctx.fillStyle = "#222"; ctx.fillRect(200, 0, 350, 500);
+        ctx.fillStyle = "red"; ctx.fillRect(player.x, player.y, 40, 60);
+        if(Math.random() < 0.05 * speed) objects.push({x: 220 + Math.random()*300, y: -100});
+        objects.forEach((o, i) => {
+            o.y += 6 * speed; ctx.fillStyle = "white"; ctx.fillRect(o.x, o.y, 40, 40);
+            if(player.x < o.x+40 && player.x+40 > o.x && player.y < o.y+40 && player.y+60 > o.y) finish("KAZA!");
+            if(o.y > 500) { objects.splice(i, 1); score += 10; }
+        });
+        document.getElementById('ui-score').innerText = "SKOR: " + score;
+    }
+
+    // BIRD
+    function updateBird() {
+        player.dy += 0.6; player.y += player.dy;
+        ctx.fillStyle = "yellow"; ctx.fillRect(player.x, player.y, 30, 30);
+        if(Math.random() < 0.015 * speed) objects.push({x: 800, y: Math.random()*250, w: 50});
+        objects.forEach((o, i) => {
+            o.x -= 4 * speed; ctx.fillStyle = "green"; ctx.fillRect(o.x, 0, 50, o.y); ctx.fillRect(o.x, o.y+150, 50, 500);
+            if(player.x < o.x+50 && player.x+30 > o.x && (player.y < o.y || player.y+30 > o.y+150)) finish("ÇARPTIN!");
+            if(o.x < -100) { objects.splice(i, 1); score += 1; }
+        });
+        if(player.y > 500 || player.y < 0) finish("DÜŞTÜN!");
+        document.getElementById('ui-score').innerText = "SKOR: " + score;
+    }
+
+    // NINJA
+    function updateNinja() {
+        if(keys['KeyA'] && player.x > 0) player.x -= 10;
+        if(keys['KeyD'] && player.x < 690) player.x += 10;
+        ctx.fillStyle = "cyan"; ctx.fillRect(player.x, player.y, 60, 20);
+        bullets.forEach((b, i) => { b.y -= 20; ctx.fillStyle = "yellow"; ctx.fillRect(b.x, b.y, 3, 15); });
+        if(Math.random() < 0.04 * speed) objects.push({x: Math.random()*700, y: -50});
+        objects.forEach((o, i) => {
+            o.y += 5 * speed; ctx.fillStyle = "purple"; ctx.fillRect(o.x, o.y, 30, 30);
+            bullets.forEach((b, bi) => { if(b.x > o.x && b.x < o.x+30 && b.y > o.y && b.y < o.y+30) { objects.splice(i,1); score += 50; } });
+            if(o.y > 500) { hp -= 5; objects.splice(i,1); updateUI(); if(hp <= 0) finish("KAÇIRDIN!"); }
+        });
+        document.getElementById('ui-score').innerText = "SKOR: " + score;
+    }
+
+    function updateUI() {
+        document.getElementById('hp-fill').style.width = (hp/30)*100 + "%";
+        document.getElementById('hp-text').innerText = hp;
+    }
+
+    window.onkeydown = (e) => {
+        keys[e.code] = true;
+        if(e.code === "Space" && active) {
+            if(currentGame === 'space' || currentGame === 'ninja') bullets.push({x: player.x+23, y: player.y});
+            if(currentGame === 'bird') player.dy = -10;
+        }
+    };
+    window.onkeyup = (e) => keys[e.code] = false;
+</script>
+</body>
+</html>
